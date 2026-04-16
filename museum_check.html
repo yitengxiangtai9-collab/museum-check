@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>あつ森 博物館 寄贈チェック</title>
+  <style>
+    /* =============================================
+       全体の基本設定
+    ============================================= */
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Helvetica Neue', Arial, 'Hiragino Kaku Gothic ProN', 'Hiragino Sans', sans-serif;
+      background-color: #f0f7ee;
+      min-height: 100vh;
+      /* 固定検索バー(56px)分の余白 */
+      padding-top: 56px;
+    }
+
+    /* =============================================
+       固定検索バー（スクロールしても常に上部に表示）
+    ============================================= */
+    .search-bar-fixed {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      z-index: 100;
+      background: #fff;
+      padding: 8px 14px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.10);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .search-bar-fixed::before { content: '🔍'; font-size: 1.1rem; flex-shrink: 0; }
+
+    #search-input {
+      flex: 1;
+      border: 2px solid #d4e8cf;
+      border-radius: 99px;
+      padding: 7px 16px;
+      font-size: 1rem;
+      outline: none;
+      transition: border-color 0.2s;
+      color: #3a3a3a;
+      background: #f9fdf8;
+    }
+    #search-input:focus { border-color: #5aaa50; background: #fff; }
+
+    #search-clear {
+      background: none; border: none;
+      font-size: 1.3rem; cursor: pointer;
+      color: #bbb; padding: 4px; flex-shrink: 0;
+      display: none;
+    }
+
+    /* =============================================
+       メインコンテンツ
+    ============================================= */
+    .main-content { padding: 0 14px 16px; }
+
+    header { text-align: center; padding: 14px 0 10px; }
+    header h1 { font-size: 1.5rem; color: #3a6b35; letter-spacing: 0.05em; }
+    header p  { font-size: 0.82rem; color: #7a9e75; margin-top: 3px; }
+
+    /* =============================================
+       タブボタン
+    ============================================= */
+    .tabs {
+      display: flex; flex-wrap: wrap; gap: 6px;
+      justify-content: center;
+      margin: 10px auto 12px;
+      max-width: 520px;
+    }
+
+    .tab-btn {
+      flex: 1 1 80px; max-width: 100px;
+      padding: 9px 4px;
+      border: none; border-radius: 24px;
+      font-size: 0.82rem; font-weight: bold;
+      cursor: pointer; transition: all 0.2s ease;
+      background-color: #d4e8cf; color: #4a7c42;
+    }
+    .tab-btn.active {
+      background-color: #5aaa50; color: #fff;
+      box-shadow: 0 4px 12px rgba(90,170,80,0.4);
+      transform: translateY(-2px);
+    }
+    /* 海の幸タブ */
+    .tab-btn[data-tab="seafood"]         { background-color: #cce8ed; color: #0097a7; }
+    .tab-btn[data-tab="seafood"].active  { background-color: #0097a7; color: #fff; box-shadow: 0 4px 12px rgba(0,151,167,0.4); transform: translateY(-2px); }
+    /* 化石タブ */
+    .tab-btn[data-tab="fossil"]          { background-color: #e8dcc8; color: #7a5a1e; }
+    .tab-btn[data-tab="fossil"].active   { background-color: #8b6914; color: #fff; box-shadow: 0 4px 12px rgba(139,105,20,0.4); transform: translateY(-2px); }
+    /* 美術品タブ */
+    .tab-btn[data-tab="art"]             { background-color: #ede0cc; color: #7a5a1e; }
+    .tab-btn[data-tab="art"].active      { background-color: #c8964a; color: #fff; box-shadow: 0 4px 12px rgba(200,150,74,0.45); transform: translateY(-2px); }
+
+    .tab-btn:active { transform: translateY(0); }
+
+    /* =============================================
+       進捗エリア（「X / Y個（Z%）」形式）
+    ============================================= */
+    .progress-area {
+      max-width: 520px; margin: 0 auto 12px;
+      background: #fff; border-radius: 16px;
+      padding: 11px 16px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+    }
+    .progress-label {
+      display: flex; justify-content: space-between;
+      align-items: baseline; margin-bottom: 7px;
+    }
+    .progress-title { font-size: 0.84rem; color: #5a8055; font-weight: bold; }
+    .progress-count { font-size: 0.9rem; font-weight: bold; color: #3a6b35; }
+    .progress-count .pct { font-size: 0.76rem; color: #7a9e75; }
+    .progress-bar-bg {
+      background: #e0eed9; border-radius: 99px;
+      height: 10px; overflow: hidden;
+    }
+    .progress-bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #7cc870, #4aa843);
+      border-radius: 99px; transition: width 0.4s ease;
+    }
+    /* カテゴリ別バーカラー */
+    .progress-bar-fill.seafood { background: linear-gradient(90deg, #4dd0e1, #0097a7); }
+    .progress-bar-fill.fossil  { background: linear-gradient(90deg, #c4a45a, #8b6914); }
+    .progress-bar-fill.art     { background: linear-gradient(90deg, #e0b96a, #c8964a); }
+
+    /* =============================================
+       セクション（各カテゴリのリスト）
+    ============================================= */
+    .section { display: none; max-width: 520px; margin: 0 auto; }
+    .section.active { display: block; }
+
+    .item-list {
+      list-style: none;
+      display: flex; flex-direction: column; gap: 8px;
+    }
+
+    /* 検索ヒットなし */
+    .no-results {
+      text-align: center; padding: 28px 0;
+      color: #bbb; font-size: 0.93rem; display: none;
+    }
+
+    /* =============================================
+       各アイテムカード
+    ============================================= */
+    .item {
+      display: flex; align-items: center; gap: 11px;
+      background: #fff; border-radius: 16px;
+      padding: 11px 13px; cursor: pointer;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+      transition: all 0.2s ease;
+      border: 2px solid transparent;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .item:active { transform: scale(0.97); }
+
+    /* 寄贈済み（魚・虫） */
+    .item.donated                        { background: #e8f7e4; border-color: #7cc870; }
+    /* 寄贈済み（海の幸） */
+    .seafood-item.donated                { background: #e0f5f7; border-color: #0097a7; }
+    /* 未寄贈（化石） */
+    .fossil-item                         { background: #f5f0e8; border-color: #d4c4a0; }
+    /* 寄贈済み（化石） */
+    .fossil-item.donated                 { background: #f0e4c8; border-color: #8b6914; box-shadow: 0 2px 10px rgba(139,105,20,0.18); }
+    /* 未寄贈（美術品） */
+    .art-item                            { background: #e8e8e8; border-color: #bbb; }
+    /* 寄贈済み（美術品） */
+    .art-item.donated                    { background: #fdf0db; border-color: #c8964a; box-shadow: 0 2px 10px rgba(200,150,74,0.22); }
+
+    /* =============================================
+       サムネイル画像
+       src="" のままだとカテゴリ色で表示される
+    ============================================= */
+    .item-img {
+      width: 52px; height: 52px;
+      border-radius: 10px;
+      object-fit: cover; flex-shrink: 0;
+      background: #e8e8e8;
+    }
+
+    /* =============================================
+       テキスト情報
+    ============================================= */
+    .item-info { flex: 1; min-width: 0; }
+
+    .item-name {
+      font-size: 0.97rem; font-weight: bold; color: #555;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .item-detail  { font-size: 0.74rem; color: #aaa; margin-top: 2px; }
+    /* 美術品の「本物の特徴」 */
+    .item-authentic { font-size: 0.71rem; color: #b08040; margin-top: 3px; font-style: italic; }
+
+    /* 寄贈済み時の文字色 */
+    .item.donated:not(.art-item):not(.fossil-item):not(.seafood-item) .item-name { color: #3a8a32; }
+    .item.donated:not(.art-item):not(.fossil-item):not(.seafood-item) .item-detail { color: #7abc72; }
+    .seafood-item.donated .item-name  { color: #00838f; }
+    .seafood-item.donated .item-detail{ color: #4dd0e1; }
+    .fossil-item.donated  .item-name  { color: #7a5a1e; }
+    .fossil-item.donated  .item-detail{ color: #b08040; }
+    .art-item.donated     .item-name  { color: #7a5a1e; }
+    .art-item.donated     .item-detail{ color: #b08040; }
+    .art-item.donated     .item-authentic { color: #c8964a; }
+
+    /* チェックマーク */
+    .check-icon { font-size: 1.45rem; color: #ccc; flex-shrink: 0; transition: color 0.2s; }
+    .item.donated:not(.art-item):not(.fossil-item):not(.seafood-item) .check-icon { color: #5aaa50; }
+    .seafood-item.donated .check-icon { color: #0097a7; }
+    .fossil-item.donated  .check-icon { color: #8b6914; }
+    .art-item.donated     .check-icon { color: #c8964a; }
+
+    /* 状態バッジ */
+    .status-badge {
+      font-size: 0.68rem; font-weight: bold;
+      padding: 3px 8px; border-radius: 99px; flex-shrink: 0;
+    }
+    .item:not(.donated) .status-badge                                              { background: #ebebeb; color: #999; }
+    .item.donated:not(.art-item):not(.fossil-item):not(.seafood-item) .status-badge{ background: #c3eabd; color: #3a8a32; }
+    .seafood-item.donated .status-badge { background: #b2ebf2; color: #00838f; }
+    .fossil-item.donated  .status-badge { background: #f0d9a8; color: #7a5a1e; }
+    .art-item:not(.donated) .status-badge { background: #ddd; color: #666; }
+    .art-item.donated       .status-badge { background: #f0d9a8; color: #7a5a1e; }
+
+    /* =============================================
+       リセットボタン
+    ============================================= */
+    .reset-area { text-align: center; margin: 22px 0 14px; }
+    .reset-btn {
+      background: none; border: 2px solid #c8d8c4;
+      color: #9ab897; border-radius: 99px;
+      padding: 9px 26px; font-size: 0.82rem;
+      cursor: pointer; transition: all 0.2s;
+    }
+    .reset-btn:hover { background: #f5f5f5; }
+
+    footer { text-align: center; font-size: 0.71rem; color: #bbb; padding: 6px 0 22px; }
+  </style>
+</head>
+<body>
+
+<!-- 固定検索バー -->
+<div class="search-bar-fixed">
+  <input type="search" id="search-input" placeholder="名前で検索..." autocomplete="off">
+  <button id="search-clear" title="クリア">×</button>
+</div>
+
+<div class="main-content">
+
+  <header>
+    <h1>🏛️ 博物館 寄贈チェック</h1>
+    <p>タップして寄贈済みにしよう！</p>
+  </header>
+
+  <!-- タブボタン（JSで生成するカテゴリに合わせて並べる） -->
+  <div class="tabs">
+    <button class="tab-btn active" data-tab="fish">🐟 魚</button>
+    <button class="tab-btn" data-tab="bug">🦋 虫</button>
+    <button class="tab-btn" data-tab="seafood">🌊 海の幸</button>
+    <button class="tab-btn" data-tab="fossil">🦕 化石</button>
+    <button class="tab-btn" data-tab="art">🖼️ 美術品</button>
+  </div>
+
+  <!-- 進捗バー -->
+  <div class="progress-area">
+    <div class="progress-label">
+      <span class="progress-title" id="progress-title">🐟 魚の進捗</span>
+      <span class="progress-count" id="progress-count">
+        0 / 0個 <span class="pct" id="progress-pct">（0%）</span>
+      </span>
+    </div>
+    <div class="progress-bar-bg">
+      <div class="progress-bar-fill" id="progress-bar" style="width:0%"></div>
+    </div>
+  </div>
+
+  <!--
+    各カテゴリのセクション。
+    中身（<li>）は JavaScript が data.js を読んで自動生成する。
+    HTML には空の <ul> だけ書いておく。
+  -->
+  <section class="section active" id="section-fish">
+    <p class="no-results" id="no-results-fish">「<span class="query-display"></span>」は見つかりませんでした</p>
+    <ul class="item-list" id="list-fish"></ul>
+  </section>
+
+  <section class="section" id="section-bug">
+    <p class="no-results" id="no-results-bug">「<span class="query-display"></span>」は見つかりませんでした</p>
+    <ul class="item-list" id="list-bug"></ul>
+  </section>
+
+  <section class="section" id="section-seafood">
+    <p class="no-results" id="no-results-seafood">「<span class="query-display"></span>」は見つかりませんでした</p>
+    <ul class="item-list" id="list-seafood"></ul>
+  </section>
+
+  <section class="section" id="section-fossil">
+    <p class="no-results" id="no-results-fossil">「<span class="query-display"></span>」は見つかりませんでした</p>
+    <ul class="item-list" id="list-fossil"></ul>
+  </section>
+
+  <section class="section" id="section-art">
+    <p class="no-results" id="no-results-art">「<span class="query-display"></span>」は見つかりませんでした</p>
+    <ul class="item-list" id="list-art"></ul>
+  </section>
+
+  <div class="reset-area">
+    <button class="reset-btn" onclick="resetCurrentTab()">現在のタブをリセット</button>
+  </div>
+
+  <footer>データはこのブラウザに自動保存されます</footer>
+
+</div><!-- /.main-content -->
+
+<!--
+  ① data.js を先に読み込む（museumData 配列を定義）
+  ② その後 app の script を実行する
+-->
+<script src="data.js?v=2"></script>
+<script>
+  /* =============================================
+     定数・変数
+  ============================================= */
+  const STORAGE_KEY = 'acnh_museum_v2';  // v2: data.js 連携版
+  let currentTab = 'fish';
+
+  // タブの表示ラベル（進捗タイトルやリセット確認に使う）
+  const TAB_LABELS = {
+    fish:    '🐟 魚',
+    bug:     '🦋 虫',
+    seafood: '🌊 海の幸',
+    fossil:  '🦕 化石',
+    art:     '🖼️ 美術品'
+  };
+
+  /* =============================================
+     LocalStorage 読み書き
+  ============================================= */
+  function loadData() {
+    try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || {}; }
+    catch (e) { return {}; }
+  }
+  function saveData(data) {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+  }
+
+  /* =============================================
+     アイテムカードの見た目を更新する
+     donated = true → 寄贈済みスタイル
+     donated = false → 未寄贈スタイル
+  ============================================= */
+  function applyState(el, donated) {
+    const badge = el.querySelector('.status-badge');
+    if (donated) {
+      el.classList.add('donated');
+      badge.textContent = '済';
+    } else {
+      el.classList.remove('donated');
+      badge.textContent = '未';
+    }
+  }
+
+  /* =============================================
+     アイテムをクリックしたとき
+     → 寄贈済み状態をトグルして保存・表示更新
+  ============================================= */
+  function toggleItem(el) {
+    const id   = el.dataset.id;
+    const data = loadData();
+    data[id]   = !data[id];
+    saveData(data);
+    applyState(el, data[id]);
+    updateProgress();
+  }
+
+  /* =============================================
+     進捗バーと「X / Y個（Z%）」を更新
+  ============================================= */
+  function updateProgress() {
+    const section = document.getElementById('section-' + currentTab);
+    const items   = section.querySelectorAll('.item');
+    const total   = items.length;
+    const done    = section.querySelectorAll('.item.donated').length;
+    const pct     = total > 0 ? Math.round(done / total * 100) : 0;
+
+    document.getElementById('progress-title').textContent =
+      TAB_LABELS[currentTab] + 'の進捗';
+    // テキストノードだけ書き換えて <span class="pct"> を保護する
+    document.getElementById('progress-count').firstChild.textContent =
+      done + ' / ' + total + '個 ';
+    document.getElementById('progress-pct').textContent = '（' + pct + '%）';
+
+    const bar = document.getElementById('progress-bar');
+    bar.style.width = pct + '%';
+    // カテゴリ別バーカラー（CSS クラスで切り替え）
+    bar.className = 'progress-bar-fill ' + currentTab;
+  }
+
+  /* =============================================
+     リアルタイム検索（現在タブのアイテムを絞り込み）
+  ============================================= */
+  function filterItems() {
+    const query   = document.getElementById('search-input').value.trim().toLowerCase();
+    const section = document.getElementById('section-' + currentTab);
+    const items   = section.querySelectorAll('.item');
+    let visible   = 0;
+
+    items.forEach(item => {
+      const name = item.querySelector('.item-name').textContent.toLowerCase();
+      if (query === '' || name.includes(query)) {
+        item.style.display = '';
+        visible++;
+      } else {
+        item.style.display = 'none';
+      }
+    });
+
+    // ヒットなし表示
+    const noResults = document.getElementById('no-results-' + currentTab);
+    if (noResults) {
+      noResults.querySelectorAll('.query-display').forEach(el => el.textContent = query);
+      noResults.style.display = (query !== '' && visible === 0) ? 'block' : 'none';
+    }
+
+    // ×ボタンの表示切り替え
+    document.getElementById('search-clear').style.display = query ? 'block' : 'none';
+  }
+
+  /* =============================================
+     タブ切り替え
+  ============================================= */
+  function switchTab(tab) {
+    currentTab = tab;
+    document.querySelectorAll('.tab-btn').forEach(btn =>
+      btn.classList.toggle('active', btn.dataset.tab === tab)
+    );
+    document.querySelectorAll('.section').forEach(sec =>
+      sec.classList.toggle('active', sec.id === 'section-' + tab)
+    );
+    filterItems();
+    updateProgress();
+  }
+
+  /* =============================================
+     現在タブのリセット
+  ============================================= */
+  function resetCurrentTab() {
+    const section = document.getElementById('section-' + currentTab);
+    const items   = section.querySelectorAll('.item');
+    if (!items.length) return;
+    if (!confirm(TAB_LABELS[currentTab] + 'の寄贈記録をリセットしますか？')) return;
+
+    const data = loadData();
+    items.forEach(el => {
+      data[el.dataset.id] = false;
+      applyState(el, false);
+    });
+    saveData(data);
+    updateProgress();
+  }
+
+  /* =============================================
+     data.js の museumData から <li> を動的生成する
+
+     カテゴリごとに対応する <ul id="list-○○"> に
+     appendChild する。
+  ============================================= */
+  function buildLists() {
+    const data = loadData();
+
+    // museumData は data.js で定義されたフラット配列
+    museumData.forEach(item => {
+      const ul = document.getElementById('list-' + item.category);
+      if (!ul) return; // 対応リストがなければスキップ
+
+      // カテゴリ別の追加 CSS クラス名を決める
+      const extraClass =
+        item.category === 'seafood' ? 'seafood-item' :
+        item.category === 'fossil'  ? 'fossil-item'  :
+        item.category === 'art'     ? 'art-item'     : '';
+
+      // <li> 要素を作成
+      const li = document.createElement('li');
+      li.className  = 'item' + (extraClass ? ' ' + extraClass : '');
+      li.dataset.id = item.id;
+      li.onclick    = function() { toggleItem(this); };
+
+      // 詳細テキスト（化石はlocation/months/timeがないものもある）
+      let detailText = '';
+      if (item.location) detailText += item.location;
+      if (item.months)   detailText += (detailText ? ' / ' : '') + item.months;
+      if (item.time)     detailText += (detailText ? ' / ' : '') + item.time;
+      if (item.price)    detailText += (detailText ? ' / ' : '') + item.price.toLocaleString() + 'ベル';
+
+      // 美術品の「本物の特徴」（authentic プロパティがある場合のみ表示）
+      const authenticHTML = item.authentic
+        ? `<div class="item-authentic">🔍 本物の特徴: ${item.authentic}</div>`
+        : '';
+
+      // li の中身を HTML 文字列で設定
+      li.innerHTML = `
+        <img class="item-img" src="${item.image}" alt="${item.name}">
+        <div class="item-info">
+          <div class="item-name">${item.name}</div>
+          <div class="item-detail">${detailText}</div>
+          ${authenticHTML}
+        </div>
+        <span class="status-badge">未</span>
+        <span class="check-icon">✓</span>
+      `;
+
+      // 保存済みの寄贈状態を反映
+      applyState(li, !!data[item.id]);
+
+      ul.appendChild(li);
+    });
+  }
+
+  /* =============================================
+     イベントリスナー登録
+  ============================================= */
+  document.querySelectorAll('.tab-btn').forEach(btn =>
+    btn.addEventListener('click', () => switchTab(btn.dataset.tab))
+  );
+
+  document.getElementById('search-input').addEventListener('input', filterItems);
+
+  document.getElementById('search-clear').addEventListener('click', () => {
+    document.getElementById('search-input').value = '';
+    filterItems();
+    document.getElementById('search-input').focus();
+  });
+
+  /* =============================================
+     初期化
+     1. data.js のデータから全リストを生成
+     2. 進捗バーを初期表示
+  ============================================= */
+  buildLists();
+  updateProgress();
+</script>
+</body>
+</html>
